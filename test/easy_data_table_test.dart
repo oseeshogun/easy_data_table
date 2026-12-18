@@ -1,79 +1,71 @@
 import 'package:easy_data_table/easy_data_table.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'person.dart';
 
+const _people = [Person(name: 'John Doe', age: 25), Person(name: 'Jane Doe', age: 30)];
+
+final _columns = [
+  EasyColumn<Person>(headerText: 'Name', cellText: (item, index) => item.name),
+  EasyColumn<Person>(headerText: 'Age', cellText: (item, index) => item.age.toString()),
+];
+
+Future<void> _pumpTable(WidgetTester tester, EasyDataTable<Person> table) async {
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: table)));
+  await tester.pumpAndSettle();
+}
+
+DataTable _dataTable(WidgetTester tester) => tester.widget<DataTable>(find.byType(DataTable));
+
 void main() {
-  testWidgets('EasyDataTable should render with the correct number of rows and columns', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: EasyDataTable<Person>(
-            columns: [
-              EasyColumn(headerText: 'Name', cellText: (item, index) => item.name),
-              EasyColumn(headerText: 'Age', cellText: (item, index) => item.age.toString()),
-            ],
-            rows: const [
-              Person(name: 'John Doe', age: 25),
-              Person(name: 'Jane Doe', age: 30),
-            ],
-          ),
-        ),
-      ),
-    );
+  testWidgets('renders headers, rows and cells', (tester) async {
+    await _pumpTable(tester, EasyDataTable<Person>(columns: _columns, rows: _people));
 
-    // Verify that the EasyDataTable widget renders correctly.
-    expect(find.byType(EasyDataTable<Person>), findsOneWidget);
-
-    // Verify that the DataTable widget renders correctly.
-    expect(find.byType(DataTable), findsOneWidget);
-
-    // Verify that the DataTable has two columns
     expect(find.text('Name'), findsOneWidget);
+    expect(find.text('Age'), findsOneWidget);
+    expect(find.text('John Doe'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
 
-    tester.runAsync(() async {
-      // Verify the number of rows and columns in the table
-      expect(find.byType(DataRow), findsNWidgets(2)); // Assuming two rows
-      expect(find.byType(DataCell), findsNWidgets(4)); // Assuming two columns in each row
-    });
+    final table = _dataTable(tester);
+    expect(table.rows, hasLength(2));
+    expect(table.rows.every((row) => row.cells.length == 2), isTrue);
   });
 
-  testWidgets('Selecting a row should trigger the onSelectChanged callback', (WidgetTester tester) async {
-    List<Person> selectedPersons = [];
+  testWidgets('tapping a row checkbox calls onSelectChanged', (tester) async {
+    final selected = <Person>[];
 
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: EasyDataTable<Person>(
-            columns: [
-              EasyColumn(headerText: 'Name', cellText: (item, index) => item.name),
-              EasyColumn(headerText: 'Age', cellText: (item, index) => item.age.toString()),
-            ],
-            rows: const [
-              Person(name: 'John Doe', age: 25),
-              Person(name: 'Jane Doe', age: 30),
-            ],
-            onSelectChanged: (bool? selected, Person person) {
-              if (selected != null && selected) {
-                selectedPersons.add(person);
-              }
-            },
-          ),
-        ),
+    await _pumpTable(
+      tester,
+      EasyDataTable<Person>(
+        columns: _columns,
+        rows: _people,
+        onSelectChanged: (value, person) {
+          if (value ?? false) selected.add(person);
+        },
       ),
     );
 
-    tester.runAsync(() async {
-      // Tap on the first row to select it
-      await tester.tap(find.text('John Doe'));
-      await tester.pump();
+    // The first checkbox is the "select all" box in the heading row.
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pump();
 
-      // Verify that the onSelectChanged callback was triggered
-      expect(selectedPersons.length, 1);
-      expect(selectedPersons[0].name, 'John Doe');
-    });
+    expect(selected, [_people.first]);
+  });
+
+  testWidgets('shows the default empty widget when there are no rows', (tester) async {
+    await _pumpTable(tester, EasyDataTable<Person>(columns: _columns, rows: const []));
+
+    expect(find.byType(EasyDataTableEmptyWidget), findsOneWidget);
+  });
+
+  testWidgets('uses emptyItemBuilder when provided', (tester) async {
+    await _pumpTable(
+      tester,
+      EasyDataTable<Person>(columns: _columns, rows: const [], emptyItemBuilder: (_) => const Text('Nothing here')),
+    );
+
+    expect(find.text('Nothing here'), findsOneWidget);
+    expect(find.byType(EasyDataTableEmptyWidget), findsNothing);
   });
 }
