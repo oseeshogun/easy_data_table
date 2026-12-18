@@ -77,6 +77,12 @@ class EasyDataTable<T> extends StatefulWidget {
   /// Defaults to [EasyDataTableEmptyWidget].
   final Widget Function(BuildContext context)? emptyItemBuilder;
 
+  /// How many rows to show per page. When `null` (the default) every row is
+  /// shown and no page controls are displayed.
+  ///
+  /// Sorting applies to all rows, then the result is split into pages.
+  final int? rowsPerPage;
+
   /// Creates a table from [columns] and [rows].
   const EasyDataTable({
     super.key,
@@ -94,7 +100,8 @@ class EasyDataTable<T> extends StatefulWidget {
     this.selectedRows = const [],
     this.selectedRowColor,
     this.emptyItemBuilder,
-  });
+    this.rowsPerPage,
+  }) : assert(rowsPerPage == null || rowsPerPage > 0, 'rowsPerPage must be greater than 0');
 
   @override
   State<EasyDataTable<T>> createState() => _EasyDataTableState<T>();
@@ -103,6 +110,7 @@ class EasyDataTable<T> extends StatefulWidget {
 class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
   int? _currentSortColumn;
   bool _isAscending = true;
+  int _page = 0;
 
   @override
   void didUpdateWidget(covariant EasyDataTable<T> oldWidget) {
@@ -134,6 +142,7 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
     setState(() {
       _currentSortColumn = columnIndex;
       _isAscending = ascending;
+      _page = 0;
     });
   }
 
@@ -141,7 +150,12 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final rows = _sortedRows();
+    final allRows = _sortedRows();
+    final rowsPerPage = widget.rowsPerPage;
+    final pageCount = rowsPerPage == null ? 1 : (allRows.length / rowsPerPage).ceil().clamp(1, 1 << 30);
+    final page = _page = _page.clamp(0, pageCount - 1);
+    final firstIndex = rowsPerPage == null ? 0 : page * rowsPerPage;
+    final rows = rowsPerPage == null ? allRows : allRows.skip(firstIndex).take(rowsPerPage).toList();
     final selected = widget.selectedRows.toSet();
     final onSelectChanged = widget.onSelectChanged;
 
@@ -185,6 +199,7 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
         rows: [
           for (final (index, row) in rows.indexed)
             DataRow(
+              key: ValueKey(firstIndex + index),
               selected: selected.contains(row),
               onSelectChanged: onSelectChanged == null ? null : (value) => onSelectChanged(value, row),
               cells: [
@@ -195,7 +210,7 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
                       child: EasyCell<T>(
                         column: column,
                         row: row,
-                        index: index,
+                        index: firstIndex + index,
                         textAlign: column.textAlign ?? widget.textAlign,
                       ),
                     ),
@@ -214,6 +229,51 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
         children: [
           SingleChildScrollView(padding: padding, scrollDirection: Axis.horizontal, child: dataTable),
           if (rows.isEmpty) widget.emptyItemBuilder?.call(context) ?? const EasyDataTableEmptyWidget(),
+          if (rowsPerPage != null && allRows.isNotEmpty)
+            _EasyPageControls(
+              firstRow: firstIndex + 1,
+              lastRow: firstIndex + rows.length,
+              rowCount: allRows.length,
+              onPrevious: page > 0 ? () => setState(() => _page = page - 1) : null,
+              onNext: page < pageCount - 1 ? () => setState(() => _page = page + 1) : null,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EasyPageControls extends StatelessWidget {
+  const _EasyPageControls({
+    required this.firstRow,
+    required this.lastRow,
+    required this.rowCount,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int firstRow;
+  final int lastRow;
+  final int rowCount;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(localizations.pageRowsInfoTitle(firstRow, lastRow, rowCount, false)),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.chevron_left),
+            tooltip: localizations.previousPageTooltip,
+            onPressed: onPrevious,
+          ),
+          IconButton(icon: const Icon(Icons.chevron_right), tooltip: localizations.nextPageTooltip, onPressed: onNext),
         ],
       ),
     );
