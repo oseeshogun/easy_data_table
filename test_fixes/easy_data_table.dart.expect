@@ -1,0 +1,23 @@
+import 'package:easy_data_table/easy_data_table.dart';
+import 'package:material_ui/material_ui.dart';
+
+class Item {
+  const Item(this.name);
+  final String name;
+}
+
+void main() {
+  final column = EasyColumn<Item>(
+    headerText: 'Name',
+    header: const Text('Name'),
+    cellText: (item, index) => item.name,
+  );
+  column.header;
+
+  final table = EasyDataTable<Item>(
+    columns: [column],
+    rows: const [],
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+  );
+  table.padding;
+}
