@@ -7,6 +7,6 @@ library;
 import 'src/easy_column.dart';
 import 'src/easy_data_table.dart';
 
-export 'src/easy_column.dart';
+export 'src/easy_column.dart' hide compareCellValues;
 export 'src/easy_data_table.dart';
 export 'src/widgets/empty.dart';

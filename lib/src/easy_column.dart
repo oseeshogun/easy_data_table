@@ -2,41 +2,63 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+/// Compares two rows for sorting.
+///
+/// [ascending] tells which direction the user picked, so the function can
+/// return `a.compareTo(b)` when it is `true` and `b.compareTo(a)` otherwise.
+typedef EasySortFunction<T> = int Function(T a, T b, bool ascending);
+
+/// Describes one column of an [EasyDataTable].
+///
+/// Only [headerText] and [cellText] are required:
+///
+/// ```dart
+/// EasyColumn<Person>(
+///   headerText: 'Name',
+///   cellText: (person, index) => person.name,
+///   sortable: true,
+/// )
+/// ```
 class EasyColumn<T> {
-  /// The header text of the column
+  /// The text shown in the column header.
   final String headerText;
 
-  /// The header widget of the column, if null, the headerText will be used
+  /// A custom widget for the header. When `null`, [headerText] is used.
   ///
   /// Typically, this will be a [Text] widget. It could also be an
   /// [Icon] (typically using size 18), or a [Row] with an icon and
   /// some text.
   ///
-  /// The [label] is placed within a [Row] along with the
-  /// sort indicator (if applicable). By default, [label] only occupy minimal
-  /// space. It is recommended to place the label content in an [Expanded] or
-  /// [Flexible] as [label] to control how the content flexes. Otherwise,
-  /// an exception will occur when the available space is insufficient.
+  /// The widget is placed within a [Row] along with the sort indicator
+  /// (if applicable). Wrap its content in an [Expanded] or [Flexible] to
+  /// control how it flexes, otherwise an exception occurs when the
+  /// available space is insufficient.
   ///
-  /// By default, [DefaultTextStyle.softWrap] of this subtree will be set to false.
-  /// Use [DefaultTextStyle.merge] to override it if needed.
-  ///
-  /// The label should not include the sort indicator.
+  /// The widget should not include the sort indicator.
   final Widget? headerBuilder;
 
-  /// The cell text for the column
+  /// Returns the text shown in this column's cell for [item].
+  ///
+  /// [index] is the position of the row in the table, after sorting.
+  /// The function may return a [Future]; the cell stays empty until it
+  /// completes.
   final FutureOr<String?> Function(T item, int index) cellText;
 
-  /// The cell widget for the column, if null, the cellText will be used
+  /// Returns a custom widget for this column's cell. When `null`,
+  /// [cellText] is shown as text.
+  ///
+  /// Like [cellText], it may return a [Future].
   final FutureOr<Widget?> Function(T item, int index)? cellWidgetBuilder;
 
-  /// Whether the column is sortable
+  /// Whether tapping the header sorts the table by this column.
   final bool sortable;
 
-  /// The alignment of the text in the cell
+  /// How the text is aligned in this column. Defaults to
+  /// [EasyDataTable.textAlign].
   final TextAlign? textAlign;
 
-  /// The width of the column, if null, the column will take up the remaining space
+  /// The fixed width of the column. When `null`, the column sizes itself to
+  /// its content.
   final double? width;
 
   /// The column heading's tooltip.
@@ -55,11 +77,13 @@ class EasyColumn<T> {
   ///
   /// If this is null, then the value of [DataTableThemeData.headingCellCursor]
   /// is used. If that's null, then [WidgetStateMouseCursor.clickable] is used.
-  ///
-  /// See also:
-  ///  * [WidgetStateMouseCursor], which can be used to create a [MouseCursor].
   final WidgetStateProperty<MouseCursor?>? mouseCursor;
 
+  /// Creates a column.
+  ///
+  /// When [sortable] is `true` and no [sort] function is given, rows are
+  /// sorted by the value returned by [cellText]: numerically when both
+  /// values are numbers, alphabetically (case-insensitive) otherwise.
   const EasyColumn({
     required this.headerText,
     this.headerBuilder,
@@ -70,19 +94,47 @@ class EasyColumn<T> {
     this.width,
     this.tooltip,
     this.mouseCursor,
-    int Function(T a, T b, bool ascending)? sort,
-  }) : _order = sort;
+    this.sort,
+  });
 
-  final int Function(T a, T b, bool ascending)? _order;
+  /// A custom sort function. When `null`, rows are compared by [cellText].
+  final EasySortFunction<T>? sort;
 
-  /// Sort Function
-  int Function(T a, T b, bool ascending)? get sort => _order ?? EasyColumn._defaultSortFunction;
+  /// Compares [a] and [b] for this column.
+  ///
+  /// [indexA] and [indexB] are the rows' positions in [EasyDataTable.rows],
+  /// passed to [cellText] by the default comparison.
+  int compare(T a, int indexA, T b, int indexB, bool ascending) {
+    final custom = sort;
+    if (custom != null) return custom(a, b, ascending);
 
-  static int _defaultSortFunction<T>(T a, T b, bool ascending) {
-    if (ascending) {
-      return a.toString().compareTo(b.toString());
-    } else {
-      return b.toString().compareTo(a.toString());
-    }
+    final result = compareCellValues(cellText(a, indexA), cellText(b, indexB));
+    return ascending ? result : -result;
   }
+}
+
+/// Compares two cell values the way the default column sort does.
+///
+/// Numbers are compared numerically, other text case-insensitively, and
+/// empty values go last. Asynchronous values cannot be compared and are
+/// treated as equal; give the column a `sort` function instead.
+@visibleForTesting
+int compareCellValues(FutureOr<String?> a, FutureOr<String?> b) {
+  assert(
+    a is! Future && b is! Future,
+    'EasyColumn: cannot sort by an asynchronous cellText. Provide a `sort` function.',
+  );
+  final textA = a is String ? a.trim() : '';
+  final textB = b is String ? b.trim() : '';
+
+  if (textA.isEmpty || textB.isEmpty) {
+    return (textA.isEmpty ? 1 : 0) - (textB.isEmpty ? 1 : 0);
+  }
+
+  final numA = num.tryParse(textA);
+  final numB = num.tryParse(textB);
+  if (numA != null && numB != null) return numA.compareTo(numB);
+
+  final result = textA.toLowerCase().compareTo(textB.toLowerCase());
+  return result != 0 ? result : textA.compareTo(textB);
 }

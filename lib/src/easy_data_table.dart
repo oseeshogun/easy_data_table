@@ -47,18 +47,41 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
   bool _isAscending = true;
 
   @override
-  Widget build(BuildContext context) {
-    final List<T> rows = [...widget.rows];
-
-    if (_currentSortColumn != null) {
-      rows.sort((a, b) {
-        return widget.columns[_currentSortColumn!].sort?.call(a, b, _isAscending) ?? 0;
-      });
+  void didUpdateWidget(covariant EasyDataTable<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sortColumn = _currentSortColumn;
+    if (sortColumn != null && (sortColumn >= widget.columns.length || !widget.columns[sortColumn].sortable)) {
+      _currentSortColumn = null;
+      _isAscending = true;
     }
+  }
 
-    final headingTextStyle = widget.headingTextStyle ??
+  /// Returns the rows in display order. The sort is stable: rows that compare
+  /// equal keep their original order.
+  List<T> _sortedRows() {
+    final sortColumn = _currentSortColumn;
+    final rows = widget.rows;
+    if (sortColumn == null) return List.of(rows);
+
+    final column = widget.columns[sortColumn];
+    final order = List.generate(rows.length, (i) => i)
+      ..sort((a, b) {
+        final result = column.compare(rows[a], a, rows[b], b, _isAscending);
+        return result != 0 ? result : a.compareTo(b);
+      });
+    return [for (final i in order) rows[i]];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _sortedRows();
+
+    final headingTextStyle =
+        widget.headingTextStyle ??
         TextStyle(
-          color: calculateTextColor(widget.headingRowColor?.resolve({WidgetState.pressed}) ?? Theme.of(context).primaryColor),
+          color: calculateTextColor(
+            widget.headingRowColor?.resolve({WidgetState.pressed}) ?? Theme.of(context).primaryColor,
+          ),
         );
 
     final dataTable = Theme(
@@ -77,13 +100,9 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
               (column) => DataColumn(
                 mouseCursor: column.mouseCursor,
                 tooltip: column.tooltip,
-                label: column.headerBuilder ??
-                    Expanded(
-                      child: Text(
-                        column.headerText,
-                        textAlign: column.textAlign ?? widget.textAlign,
-                      ),
-                    ),
+                label:
+                    column.headerBuilder ??
+                    Expanded(child: Text(column.headerText, textAlign: column.textAlign ?? widget.textAlign)),
                 onSort: column.sortable
                     ? (columnIndex, ascending) {
                         setState(() {
@@ -98,7 +117,9 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
         rows: rows.asMap().entries.map((entry) {
           final index = entry.key;
           final row = entry.value;
-          final rowColor = widget.selectedRows.contains(row) ? (widget.selectedRowColor ?? const Color.fromARGB(255, 65, 158, 224).withValues(alpha: 0.3)) : null;
+          final rowColor = widget.selectedRows.contains(row)
+              ? (widget.selectedRowColor ?? const Color.fromARGB(255, 65, 158, 224).withValues(alpha: 0.3))
+              : null;
           return DataRow(
             selected: widget.showCheckboxColumn ? widget.selectedRows.contains(row) : false,
             color: WidgetStatePropertyAll(rowColor),
@@ -119,17 +140,10 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
                         );
                       }
                       if ((column.textAlign ?? widget.textAlign) != TextAlign.center) {
-                        return Text(
-                          snapshot.data ?? '',
-                          textAlign: column.textAlign ?? widget.textAlign,
-                        );
+                        return Text(snapshot.data ?? '', textAlign: column.textAlign ?? widget.textAlign);
                       }
                       return Center(
-                        child: Text(
-                          snapshot.data ?? '',
-                          textAlign: column.textAlign ?? widget.textAlign,
-                          maxLines: 1,
-                        ),
+                        child: Text(snapshot.data ?? '', textAlign: column.textAlign ?? widget.textAlign, maxLines: 1),
                       );
                     },
                   ),

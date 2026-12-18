@@ -10,16 +10,9 @@ class EasyDataTableEmptyWidget extends StatelessWidget {
       child: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.info_outline,
-            size: 20.0,
-            color: Colors.blue,
-          ),
+          Icon(Icons.info_outline, size: 20.0, color: Colors.blue),
           SizedBox(width: 8.0),
-          Text(
-            'No data available',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
+          Text('No data available', style: TextStyle(fontWeight: FontWeight.bold)),
         ],
       ),
     );
