@@ -13,9 +13,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Easy DataTable Demo',
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple)),
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+      ),
       darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple, brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.deepPurple,
+          brightness: Brightness.dark,
+        ),
       ),
       home: const MyHomePage(title: 'Easy DataTable'),
     );
@@ -38,7 +43,9 @@ class _MyHomePageState extends State<MyHomePage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(selected.isEmpty ? widget.title : '${selected.length} selected'),
+        title: Text(
+          selected.isEmpty ? widget.title : '${selected.length} selected',
+        ),
       ),
       body: EasyDataTable<Person>(
         rows: persons,
@@ -46,29 +53,46 @@ class _MyHomePageState extends State<MyHomePage> {
         padding: const EdgeInsets.all(16),
         selectedRows: selected,
         onSelectChanged: (value, person) {
-          setState(() => value == true ? selected.add(person) : selected.remove(person));
+          setState(
+            () =>
+                value == true ? selected.add(person) : selected.remove(person),
+          );
         },
         columns: [
           // Sorted alphabetically by its text.
-          EasyColumn(headerText: 'Name', cellText: (person, i) => person.name, sortable: true),
+          EasyColumn(
+            headerText: 'Name',
+            cellText: (person, i) => person.name,
+            sortable: true,
+          ),
           // Numbers are sorted numerically, no custom sort needed.
-          EasyColumn(headerText: 'Age', cellText: (person, i) => '${person.age}', sortable: true),
+          EasyColumn(
+            headerText: 'Age',
+            cellText: (person, i) => '${person.age}',
+            sortable: true,
+          ),
           // A custom widget instead of text.
           EasyColumn(
             headerText: 'Married',
             cellText: (person, i) => person.isMarried ? 'Yes' : 'No',
-            cellWidgetBuilder: (person, i) => Icon(person.isMarried ? Icons.favorite : Icons.favorite_border),
+            cellWidgetBuilder: (person, i) =>
+                Icon(person.isMarried ? Icons.favorite : Icons.favorite_border),
           ),
           EasyColumn(
             headerText: 'Height',
             cellText: (person, i) => '${person.height.toStringAsFixed(2)} m',
             sortable: true,
-            sort: (a, b, ascending) => ascending ? a.height.compareTo(b.height) : b.height.compareTo(a.height),
+            sort: (a, b, ascending) => ascending
+                ? a.height.compareTo(b.height)
+                : b.height.compareTo(a.height),
           ),
           // Values can also be loaded asynchronously.
           EasyColumn(
             headerText: 'City',
-            cellText: (person, i) => Future.delayed(const Duration(milliseconds: 300), () => person.city),
+            cellText: (person, i) => Future.delayed(
+              const Duration(milliseconds: 300),
+              () => person.city,
+            ),
             textAlign: TextAlign.start,
           ),
         ],

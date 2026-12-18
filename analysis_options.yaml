@@ -17,3 +17,6 @@ linter:
     - require_trailing_commas
     - always_declare_return_types
     - unawaited_futures
+
+formatter:
+  page_width: 120
