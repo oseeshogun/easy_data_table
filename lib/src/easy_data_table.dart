@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'easy_column.dart';
 import 'utils.dart';
+import 'widgets/easy_cell.dart';
 import 'widgets/empty.dart';
 
 class EasyDataTable<T> extends StatefulWidget {
@@ -128,24 +127,11 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
               return DataCell(
                 SizedBox(
                   width: column.width,
-                  child: FutureBuilder<String?>(
-                    future: Future.value(column.cellText(row, index)),
-                    initialData: '',
-                    builder: (context, snapshot) {
-                      if (column.cellWidgetBuilder != null) {
-                        return FutureBuilder<Widget?>(
-                          future: Future.value(column.cellWidgetBuilder?.call(row, index)),
-                          initialData: const SizedBox(),
-                          builder: (context, snapshot) => snapshot.data ?? const SizedBox(),
-                        );
-                      }
-                      if ((column.textAlign ?? widget.textAlign) != TextAlign.center) {
-                        return Text(snapshot.data ?? '', textAlign: column.textAlign ?? widget.textAlign);
-                      }
-                      return Center(
-                        child: Text(snapshot.data ?? '', textAlign: column.textAlign ?? widget.textAlign, maxLines: 1),
-                      );
-                    },
+                  child: EasyCell<T>(
+                    column: column,
+                    row: row,
+                    index: index,
+                    textAlign: column.textAlign ?? widget.textAlign,
                   ),
                 ),
               );
