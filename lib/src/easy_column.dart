@@ -35,7 +35,11 @@ class EasyColumn<T> {
   /// available space is insufficient.
   ///
   /// The widget should not include the sort indicator.
-  final Widget? headerBuilder;
+  final Widget? header;
+
+  /// A custom widget for the header.
+  @Deprecated('Use header instead. This parameter was deprecated in 0.1.0.')
+  Widget? get headerBuilder => header;
 
   /// Returns the text shown in this column's cell for [item].
   ///
@@ -86,7 +90,8 @@ class EasyColumn<T> {
   /// values are numbers, alphabetically (case-insensitive) otherwise.
   const EasyColumn({
     required this.headerText,
-    this.headerBuilder,
+    Widget? header,
+    @Deprecated('Use header instead. This parameter was deprecated in 0.1.0.') Widget? headerBuilder,
     required this.cellText,
     this.cellWidgetBuilder,
     this.sortable = false,
@@ -95,7 +100,7 @@ class EasyColumn<T> {
     this.tooltip,
     this.mouseCursor,
     this.sort,
-  });
+  }) : header = header ?? headerBuilder;
 
   /// A custom sort function. When `null`, rows are compared by [cellText].
   final EasySortFunction<T>? sort;

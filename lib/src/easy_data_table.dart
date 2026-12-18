@@ -5,21 +5,79 @@ import 'utils.dart';
 import 'widgets/easy_cell.dart';
 import 'widgets/empty.dart';
 
+/// A data table that only needs columns and rows.
+///
+/// ```dart
+/// EasyDataTable<Person>(
+///   columns: [
+///     EasyColumn(headerText: 'Name', cellText: (p, i) => p.name, sortable: true),
+///     EasyColumn(headerText: 'Age', cellText: (p, i) => '${p.age}', sortable: true),
+///   ],
+///   rows: people,
+/// )
+/// ```
+///
+/// Colors follow the app's [ColorScheme] unless you override them, so the
+/// table works in light and dark mode out of the box.
 class EasyDataTable<T> extends StatefulWidget {
+  /// The columns of the table, in display order.
   final List<EasyColumn<T>> columns;
+
+  /// The items shown in the table, one row per item.
   final List<T> rows;
+
+  /// The default text alignment for headers and cells. Each column can
+  /// override it with [EasyColumn.textAlign].
   final TextAlign textAlign;
+
+  /// The color of the sort arrow in the header. Defaults to the header text
+  /// color.
   final Color? headerIconColor;
+
+  /// Whether to show a checkbox column when [onSelectChanged] is set.
+  ///
+  /// When `false`, tapping a row still calls [onSelectChanged].
   final bool showCheckboxColumn;
+
+  /// The background color of the header row. Defaults to
+  /// [ColorScheme.primary].
   final WidgetStateProperty<Color?>? headingRowColor;
+
+  /// The text style of the header. Defaults to a color that contrasts with
+  /// [headingRowColor].
   final TextStyle? headingTextStyle;
-  final EdgeInsets horizontalPadding;
+
+  /// Empty space around the table.
+  final EdgeInsetsGeometry padding;
+
+  /// Empty space around the table.
+  @Deprecated('Use padding instead. This parameter was deprecated in 0.1.0.')
+  final EdgeInsets? horizontalPadding;
+
+  /// The background color of data rows. Defaults to
+  /// [ColorScheme.surfaceContainerLow].
+  ///
+  /// Selected rows use [selectedRowColor] instead.
   final WidgetStateProperty<Color?>? dataRowColor;
-  final void Function(bool?, T item)? onSelectChanged;
+
+  /// Called when the user selects or deselects a row, by tapping the row or
+  /// its checkbox. When `null`, rows are not selectable.
+  final void Function(bool? selected, T item)? onSelectChanged;
+
+  /// The rows currently selected. Rows are matched with `==`, so give your
+  /// model an `==` operator (for example with `equatable`) or pass the same
+  /// instances that are in [rows].
   final List<T> selectedRows;
+
+  /// The background color of selected rows. Defaults to
+  /// [ColorScheme.primaryContainer].
   final Color? selectedRowColor;
+
+  /// Builds the widget shown below the header when [rows] is empty.
+  /// Defaults to [EasyDataTableEmptyWidget].
   final Widget Function(BuildContext context)? emptyItemBuilder;
 
+  /// Creates a table from [columns] and [rows].
   const EasyDataTable({
     super.key,
     required this.columns,
@@ -29,7 +87,8 @@ class EasyDataTable<T> extends StatefulWidget {
     this.showCheckboxColumn = true,
     this.headingRowColor,
     this.headingTextStyle,
-    this.horizontalPadding = EdgeInsets.zero,
+    this.padding = EdgeInsets.zero,
+    @Deprecated('Use padding instead. This parameter was deprecated in 0.1.0.') this.horizontalPadding,
     this.dataRowColor,
     this.onSelectChanged,
     this.selectedRows = const [],
@@ -71,84 +130,89 @@ class _EasyDataTableState<T> extends State<EasyDataTable<T>> {
     return [for (final i in order) rows[i]];
   }
 
+  void _onSort(int columnIndex, bool ascending) {
+    setState(() {
+      _currentSortColumn = columnIndex;
+      _isAscending = ascending;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final rows = _sortedRows();
+    final selected = widget.selectedRows.toSet();
+    final onSelectChanged = widget.onSelectChanged;
 
+    final headingRowColor = widget.headingRowColor ?? WidgetStatePropertyAll(colors.primary);
     final headingTextStyle =
         widget.headingTextStyle ??
         TextStyle(
-          color: calculateTextColor(
-            widget.headingRowColor?.resolve({WidgetState.pressed}) ?? Theme.of(context).primaryColor,
-          ),
+          color: widget.headingRowColor == null
+              ? colors.onPrimary
+              : calculateTextColor(headingRowColor.resolve(const {}) ?? colors.surface),
+          fontWeight: FontWeight.w600,
         );
 
+    final dataRowColor = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.selected)) return widget.selectedRowColor ?? colors.primaryContainer;
+      return (widget.dataRowColor ?? WidgetStatePropertyAll(colors.surfaceContainerLow)).resolve(states);
+    });
+
     final dataTable = Theme(
-      data: Theme.of(context).copyWith(
-        iconTheme: Theme.of(context).iconTheme.copyWith(color: widget.headerIconColor ?? headingTextStyle.color),
+      data: theme.copyWith(
+        iconTheme: theme.iconTheme.copyWith(color: widget.headerIconColor ?? headingTextStyle.color),
       ),
       child: DataTable(
         showCheckboxColumn: widget.showCheckboxColumn,
-        headingRowColor: widget.headingRowColor ?? WidgetStatePropertyAll(Theme.of(context).primaryColor),
+        headingRowColor: headingRowColor,
         headingTextStyle: headingTextStyle,
-        dataRowColor: widget.dataRowColor ?? const WidgetStatePropertyAll(Color.fromRGBO(241, 240, 240, 1)),
+        dataRowColor: dataRowColor,
         sortColumnIndex: _currentSortColumn,
         sortAscending: _isAscending,
-        columns: widget.columns
-            .map(
-              (column) => DataColumn(
-                mouseCursor: column.mouseCursor,
-                tooltip: column.tooltip,
-                label:
-                    column.headerBuilder ??
-                    Expanded(child: Text(column.headerText, textAlign: column.textAlign ?? widget.textAlign)),
-                onSort: column.sortable
-                    ? (columnIndex, ascending) {
-                        setState(() {
-                          _currentSortColumn = columnIndex;
-                          _isAscending = ascending;
-                        });
-                      }
-                    : null,
-              ),
-            )
-            .toList(),
-        rows: rows.asMap().entries.map((entry) {
-          final index = entry.key;
-          final row = entry.value;
-          final rowColor = widget.selectedRows.contains(row)
-              ? (widget.selectedRowColor ?? const Color.fromARGB(255, 65, 158, 224).withValues(alpha: 0.3))
-              : null;
-          return DataRow(
-            selected: widget.showCheckboxColumn ? widget.selectedRows.contains(row) : false,
-            color: WidgetStatePropertyAll(rowColor),
-            onSelectChanged: widget.showCheckboxColumn ? (value) => widget.onSelectChanged?.call(value, row) : null,
-            cells: widget.columns.map<DataCell>((column) {
-              return DataCell(
-                SizedBox(
-                  width: column.width,
-                  child: EasyCell<T>(
-                    column: column,
-                    row: row,
-                    index: index,
-                    textAlign: column.textAlign ?? widget.textAlign,
+        columns: [
+          for (final column in widget.columns)
+            DataColumn(
+              mouseCursor: column.mouseCursor,
+              tooltip: column.tooltip,
+              label:
+                  column.header ??
+                  Expanded(child: Text(column.headerText, textAlign: column.textAlign ?? widget.textAlign)),
+              onSort: column.sortable ? _onSort : null,
+            ),
+        ],
+        rows: [
+          for (final (index, row) in rows.indexed)
+            DataRow(
+              selected: selected.contains(row),
+              onSelectChanged: onSelectChanged == null ? null : (value) => onSelectChanged(value, row),
+              cells: [
+                for (final column in widget.columns)
+                  DataCell(
+                    SizedBox(
+                      width: column.width,
+                      child: EasyCell<T>(
+                        column: column,
+                        row: row,
+                        index: index,
+                        textAlign: column.textAlign ?? widget.textAlign,
+                      ),
+                    ),
                   ),
-                ),
-              );
-            }).toList(),
-          );
-        }).toList(),
+              ],
+            ),
+        ],
       ),
     );
+
+    // ignore: deprecated_member_use_from_same_package
+    final padding = widget.horizontalPadding ?? widget.padding;
 
     return SingleChildScrollView(
       child: Column(
         children: [
-          SingleChildScrollView(
-            padding: widget.horizontalPadding,
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(child: dataTable),
-          ),
+          SingleChildScrollView(padding: padding, scrollDirection: Axis.horizontal, child: dataTable),
           if (rows.isEmpty) widget.emptyItemBuilder?.call(context) ?? const EasyDataTableEmptyWidget(),
         ],
       ),
