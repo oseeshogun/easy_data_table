@@ -1,0 +1,46 @@
+# Data-driven fixes for `dart fix`. Users upgrading from 0.0.x can run
+# `dart fix --apply` to move to the new API names automatically.
+# Golden tests live in test_fixes/ (run `dart fix --compare-to-golden test_fixes`).
+version: 1
+transforms:
+  - title: "Rename 'headerBuilder' to 'header'"
+    date: 2026-12-18
+    element:
+      uris: ['easy_data_table.dart']
+      constructor: ''
+      inClass: 'EasyColumn'
+    changes:
+      - kind: 'renameParameter'
+        oldName: 'headerBuilder'
+        newName: 'header'
+
+  - title: "Rename 'headerBuilder' to 'header'"
+    date: 2026-12-18
+    element:
+      uris: ['easy_data_table.dart']
+      getter: 'headerBuilder'
+      inClass: 'EasyColumn'
+    changes:
+      - kind: 'rename'
+        newName: 'header'
+
+  - title: "Rename 'horizontalPadding' to 'padding'"
+    date: 2026-12-18
+    element:
+      uris: ['easy_data_table.dart']
+      constructor: ''
+      inClass: 'EasyDataTable'
+    changes:
+      - kind: 'renameParameter'
+        oldName: 'horizontalPadding'
+        newName: 'padding'
+
+  - title: "Rename 'horizontalPadding' to 'padding'"
+    date: 2026-12-18
+    element:
+      uris: ['easy_data_table.dart']
+      field: 'horizontalPadding'
+      inClass: 'EasyDataTable'
+    changes:
+      - kind: 'rename'
+        newName: 'padding'

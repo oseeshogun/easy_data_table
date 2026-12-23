@@ -1,33 +1,25 @@
-import 'package:easy_data_table/easy_data_table.dart';
 import 'package:example/main.dart';
-import 'package:example/person.dart'; // Make sure to import the Person class
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('EasyDataTable should render correctly', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('example app renders, selects and paginates', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(const MyApp());
+    await tester.pumpAndSettle();
 
-    // Verify that the EasyDataTable widget renders correctly.
-    expect(find.byType(EasyDataTable<Person>), findsOneWidget);
-  });
+    expect(find.text('1–10 of 42'), findsOneWidget);
 
-  testWidgets('Selecting a row should update the selected list', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
 
-    tester.runAsync(() async {
-      // Initial state: No rows selected
-      expect(find.text('Selected: 0'), findsOneWidget);
-
-      // Tap on the first row
-      await tester.tap(find.text('John Doe'));
-      await tester.pump();
-
-      // After tapping, the selected list should have one item
-      expect(find.text('Selected: 1'), findsOneWidget);
-    });
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(find.text('11–20 of 42'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
-
-// You can also write additional unit tests for other functions or classes in your codebase.

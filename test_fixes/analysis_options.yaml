@@ -1,0 +1,7 @@
+# Report deprecated API use inside this package so `dart fix` golden tests
+# exercise lib/fix_data.yaml the same way it runs for package users.
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    - deprecated_member_use_from_same_package
